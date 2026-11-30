@@ -232,7 +232,7 @@
     function renderList() {
       const t = todayStr();
       const todos = listItems.filter(i => !i.url && (i.status !== 'done' || i.at.slice(0, 10) >= t))
-        .sort((a, b) => (a.status === 'done') - (b.status === 'done') || a.at.localeCompare(b.at));
+        .sort((a, b) => a.at.localeCompare(b.at) || a.id - b.id);   // 체크해도 순서가 바뀌지 않게 (날짜순 고정)
       const links = listItems.filter(i => i.url);
       document.getElementById('todoCard').style.display = todos.length ? 'block' : 'none';
       document.getElementById('todoList').innerHTML = todos.map(i => {
