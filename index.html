@@ -173,6 +173,8 @@
 
     function show() {
       const ok = gist() && tok();
+      // 앱 안이면 연결 정보를 앱 저장소에도 보관 (공유할 때 화면 없이 바로 저장하려고)
+      try { if (window.KeeplogNative) KeeplogNative.setCreds(gist() || '', tok() || ''); } catch (e) {}
       document.getElementById('needSetup').style.display = ok ? 'none' : 'block';
       document.getElementById('form').style.display = ok ? 'block' : 'none';
       document.getElementById('tipCard').style.display = ok && !IN_APP ? 'block' : 'none';
@@ -220,6 +222,12 @@
       if (u.includes('naver.com')) return 'naver';
       return 'web';
     }
+    function urlKey(u) {
+      u = (u || '').trim(); if (!u) return '';
+      let m = u.match(/instagram\.com\/(?:[^\/?#]+\/)?(?:p|reel|reels|tv)\/([\w-]+)/); if (m) return 'ig:' + m[1];
+      m = u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/); if (m && u.includes('youtu')) return 'yt:' + m[1];
+      try { const x = new URL(u); return x.host.replace(/^(www|m)\./, '') + x.pathname.replace(/\/+$/, ''); } catch (e) { return u; }
+    }
     function ytThumb(u) {
       const m = (u || '').match(/(?:youtu\.be\/|[?&]v=|shorts\/)([\w-]{11})/);
       return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : '';
@@ -247,7 +255,7 @@
         const o = inbox[name];
         if (!o.action) {
           const url = (o.url || '').trim();
-          if (url && items.some(i => i.url === url)) continue;
+          if (url && items.some(i => i.url && urlKey(i.url) === urlKey(url))) continue;   // 같은 게시물이면 하나만
           items.push({ id: 'f:' + name, file: name, url, pf: pfOf(url), title: url ? url.replace(/^https?:\/\/(www\.)?/, '') : (o.memo || ''),
                        author: '', thumb: url ? ytThumb(url) : '', memo: url ? (o.memo || '') : '', status: o.status || 'todo',
                        at: o.created_at || localStamp(), pending: true });
@@ -364,6 +372,12 @@
       const url = m ? m[0].replace(/[.,);\]]+$/, '') : '';
       const rest = (url ? raw.replace(m[0], '') : raw).trim();
       const memo = [rest, memoExtra].filter(Boolean).join(' ').trim();
+      if (url && listItems.some(i => i.url && urlKey(i.url) === urlKey(url))) {
+        msg.className = 'msg ok';
+        msg.textContent = '👌 이미 저장된 링크예요.';
+        document.getElementById('rawInput').value = '';
+        return;
+      }
       const file = newName();
       const sent = { url, memo, created_at: localStamp() };
 
