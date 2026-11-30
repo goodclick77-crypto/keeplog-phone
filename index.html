@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>킵로그 보내기</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="킵로그" />
+  <style>
+    :root {
+      --bg: #f4f5f9; --surface: #fff; --surface-2: #f1f3f8; --border: #e2e5ee; --text: #121826; --sub: #5b6476;
+      --accent: #4f46e5; --ok: #16a34a; --warn: #c2410c; --err: #dc2626; --err-soft: #fef2f2;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1017; --surface: #161b25; --surface-2: #1d2330; --border: #273042; --text: #eef1f7; --sub: #a3adc2;
+        --accent: #818cf8; --ok: #4ade80; --warn: #fb923c; --err: #f87171; --err-soft: #3a1a1d;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      background: var(--bg); color: var(--text); padding: 16px; min-height: 100vh;
+    }
+    .wrap { max-width: 480px; margin: 0 auto; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px; margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 900; margin-bottom: 14px; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    textarea, input {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 12px; padding: 12px; font-size: 16px; margin-bottom: 10px; font-family: inherit; outline: none;
+    }
+    textarea:focus, input:focus { border-color: var(--accent); }
+    button {
+      width: 100%; border: none; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 800;
+      cursor: pointer; font-family: inherit; background: var(--accent); color: #fff;
+    }
+    button:disabled { opacity: .6; }
+    .msg { margin-top: 12px; font-size: 14.5px; font-weight: 700; line-height: 1.5; display: none; }
+    .msg.ok { color: var(--ok); display: block; }
+    .msg.err { color: var(--err); display: block; }
+    h2 { font-size: 15px; font-weight: 900; margin-bottom: 10px; }
+    .hist { list-style: none; }
+    .hist li { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+    .hist li:first-child { border-top: none; }
+    .hist .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hist .s { font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .s.wait { color: var(--warn); }
+    .s.done { color: var(--ok); }
+    .tip { font-size: 13px; color: var(--sub); line-height: 1.6; }
+    .tip b { color: var(--text); }
+    .setup-need { text-align: center; padding: 10px 0; }
+    .setup-need p { color: var(--sub); line-height: 1.6; font-size: 14.5px; margin-top: 8px; }
+    .link-btn { background: none; color: var(--sub); font-size: 13px; font-weight: 700; padding: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="brand"><img src="./icon-192.png" alt="" />킵로그 보내기</div>
+      <div id="needSetup" class="setup-need" style="display:none">
+        <div style="font-size:40px">🔗</div>
+        <p><b>아직 PC와 연결되지 않았어요.</b><br>
+          PC의 킵로그에서 <b>📱 폰 연결</b>을 누르고<br>나오는 QR을 이 폰 카메라로 찍어 주세요.</p>
+        <p style="margin-top:14px;font-size:13px">또는 PC 화면의 <b>연결 주소</b>를 복사해 여기에 붙여넣기</p>
+        <input id="setupPaste" type="text" placeholder="https://...#setup=..." style="margin-top:6px" />
+        <button onclick="pasteSetup()">연결하기</button>
+      </div>
+      <div id="form" style="display:none">
+        <textarea id="rawInput" rows="3" placeholder="인스타·스레드·유튜브 링크를 붙여넣거나, 할 일을 적으세요"></textarea>
+        <input id="memoInput" type="text" placeholder="한 줄 메모 (선택)" />
+        <button id="saveBtn" onclick="send()">PC로 보내기</button>
+        <div id="msg" class="msg"></div>
+      </div>
+    </div>
+
+    <div class="card" id="histCard" style="display:none">
+      <h2>보낸 기록</h2>
+      <ul class="hist" id="hist"></ul>
+      <p class="tip" style="margin-top:10px">🟠 PC 대기 = PC가 꺼져 있어서 아직 못 가져감 (켜지면 자동으로 들어가요)<br>🟢 PC 도착 = PC 킵로그에 저장됨</p>
+    </div>
+
+    <div class="card" id="appCard" style="display:none">
+      <h2>📲 킵로그 앱을 설치했다면</h2>
+      <p class="tip">아래 버튼을 누르면 이 연결이 <b>킵로그 앱</b>에도 들어가요. 그다음부터는 <b>공유 → 킵로그</b>만 누르면 됩니다.</p>
+      <button id="appBtn" style="margin-top:12px" onclick="openApp()">킵로그 앱에 연결하기</button>
+    </div>
+
+    <div class="card" id="tipCard" style="display:none">
+      <h2>💡 공유 메뉴에 추가하기 (추천)</h2>
+      <p class="tip">
+        <b>안드로이드(크롬/삼성인터넷)</b>: 메뉴(⋮ 또는 ≡) → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b><br>
+        → 이제 인스타·유튜브에서 <b>공유 → 킵로그</b>을 누르면 바로 보내져요.<br><br>
+        <b>아이폰(사파리)</b>: 공유 버튼 → <b>홈 화면에 추가</b><br>
+        → 아이폰은 공유 메뉴에는 안 뜨니, 인스타에서 <b>링크 복사</b> → 홈 화면의 킵로그 열기 → 붙여넣기.
+      </p>
+      <button class="link-btn" onclick="resetSetup()">연결 지우기</button>
+    </div>
+  </div>
+
+  <script>
+    const K_GIST = 'jm_gist', K_TOK = 'jm_tok', K_HIST = 'jm_hist';
+    const IN_APP = /KeeplogApp/.test(navigator.userAgent);  // 킵로그 안드로이드 앱 안에서 열렸는지
+    const store = {
+      get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+      del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+    };
+
+    if (!IN_APP && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+    // 1) QR(#setup=...)으로 들어오면 연결 정보 저장. '#' 뒤 값은 서버로 전송되지 않는다.
+    (function readSetup() {
+      const m = location.hash.match(/#setup=([A-Za-z0-9_\-]+)/);
+      if (!m) return;
+      try {
+        let b = m[1].replace(/-/g, '+').replace(/_/g, '/');
+        while (b.length % 4) b += '=';
+        const o = JSON.parse(atob(b));
+        if (o.g && o.t) { store.set(K_GIST, o.g); store.set(K_TOK, o.t); store.set('jm_setup', m[1]); }
+      } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search);
+    })();
+
+    const gist = () => store.get(K_GIST);
+    const tok = () => store.get(K_TOK);
+    const pad = n => String(n).padStart(2, '0');
+    function localStamp() {
+      const d = new Date();
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+    function esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function show() {
+      const ok = gist() && tok();
+      document.getElementById('needSetup').style.display = ok ? 'none' : 'block';
+      document.getElementById('form').style.display = ok ? 'block' : 'none';
+      document.getElementById('tipCard').style.display = ok && !IN_APP ? 'block' : 'none';
+      document.getElementById('appCard').style.display = ok && !IN_APP && /Android/.test(navigator.userAgent) ? 'block' : 'none';
+      renderHist();
+    }
+
+    // 브라우저 → 킵로그 앱으로 연결 정보 넘기기 (앱이 keeplog://setup 링크를 받는다)
+    function openApp() {
+      const d = store.get('jm_setup');
+      if (!d) { alert('PC의 QR을 다시 찍어 주세요.'); return; }
+      location.href = 'intent://setup?d=' + d + '#Intent;scheme=keeplog;package=com.keeplog.app;end';
+    }
+    // 연결 주소 붙여넣기 (QR을 못 찍을 때)
+    function pasteSetup() {
+      const v = document.getElementById('setupPaste').value.trim();
+      const m = v.match(/setup=([A-Za-z0-9_\-]+)/);
+      if (!m) { alert('연결 주소가 아니에요. PC 화면의 주소를 통째로 복사해 붙여넣어 주세요.'); return; }
+      location.replace(location.pathname + location.search + '#setup=' + m[1]);
+      location.reload();
+    }
+
+    function getHist() { try { return JSON.parse(store.get(K_HIST) || '[]'); } catch (e) { return []; } }
+    function setHist(h) { store.set(K_HIST, JSON.stringify(h.slice(0, 20))); }
+
+    function renderHist(pending) {
+      const h = getHist();
+      document.getElementById('histCard').style.display = h.length ? 'block' : 'none';
+      document.getElementById('hist').innerHTML = h.map(x => {
+        const waiting = pending ? pending.has(x.file) : !x.done;
+        return `<li><span class="t">${esc(x.label)}</span>
+          <span class="s ${waiting ? 'wait' : 'done'}">${waiting ? '🟠 PC 대기' : '🟢 PC 도착'}</span></li>`;
+      }).join('');
+    }
+
+    // 보낸 기록의 상태 확인: 수신함에 파일이 남아 있으면 아직 PC가 안 가져간 것
+    async function checkPending() {
+      if (!gist() || !tok() || !getHist().length) return;
+      try {
+        const r = await fetch(`https://api.github.com/gists/${gist()}`, {
+          headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json' }, cache: 'no-store',
+        });
+        if (!r.ok) return;
+        const files = Object.keys((await r.json()).files || {});
+        const pending = new Set(files.filter(f => f.startsWith('inbox_')));
+        const h = getHist().map(x => ({ ...x, done: !pending.has(x.file) }));
+        setHist(h);
+        renderHist(pending);
+      } catch (e) {}
+    }
+
+    async function send(auto) {
+      const raw = document.getElementById('rawInput').value.trim();
+      const memoExtra = document.getElementById('memoInput').value.trim();
+      const msg = document.getElementById('msg');
+      const btn = document.getElementById('saveBtn');
+      if (!raw) return;
+      const m = raw.match(/https?:\/\/[^\s"'<>]+/);
+      const url = m ? m[0].replace(/[.,);\]]+$/, '') : '';
+      const rest = (url ? raw.replace(m[0], '') : raw).trim();
+      const memo = [rest, memoExtra].filter(Boolean).join(' ').trim();
+      const file = `inbox_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.json`;
+
+      btn.disabled = true; btn.textContent = '보내는 중...'; msg.className = 'msg';
+      try {
+        const r = await fetch(`https://api.github.com/gists/${gist()}`, {
+          method: 'PATCH',
+          headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ files: { [file]: { content: JSON.stringify({ url, memo, created_at: localStamp() }) } } }),
+        });
+        if (r.status === 401) throw new Error('연결 열쇠(토큰)가 만료됐어요. PC에서 📱 폰 연결을 다시 하고 QR을 다시 찍어 주세요.');
+        if (r.status === 404) throw new Error('수신함을 찾을 수 없어요. PC에서 📱 폰 연결 QR을 다시 찍어 주세요.');
+        if (!r.ok) throw new Error('GitHub 응답 ' + r.status);
+        const label = url ? url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) : memo.slice(0, 60);
+        setHist([{ file, label, done: false }, ...getHist()]);
+        renderHist();
+        msg.className = 'msg ok';
+        msg.textContent = '✅ 보냈어요! PC 킵로그가 켜져 있으면 몇 초 안에 들어가요.';
+        document.getElementById('rawInput').value = '';
+        document.getElementById('memoInput').value = '';
+        setTimeout(checkPending, 8000);
+      } catch (e) {
+        msg.className = 'msg err';
+        msg.textContent = '❌ 못 보냈어요: ' + (e.message === 'Failed to fetch' ? '인터넷 연결을 확인하세요.' : e.message);
+      } finally {
+        btn.disabled = false; btn.textContent = 'PC로 보내기';
+      }
+    }
+
+    function resetSetup() {
+      if (!confirm('이 폰의 연결 정보를 지울까요? 다시 쓰려면 QR을 다시 찍어야 해요.')) return;
+      store.del(K_GIST); store.del(K_TOK); store.del(K_HIST);
+      show();
+    }
+
+    // 2) 공유 메뉴로 들어온 경우 (?text=&url=&title=) → 자동 전송
+    show();
+    const p = new URLSearchParams(location.search);
+    const shared = [p.get('text'), p.get('url')].filter(Boolean).join(' ').trim();
+    if (shared) {
+      history.replaceState(null, '', location.pathname);
+      document.getElementById('rawInput').value = shared;
+      if (gist() && tok()) send(true);
+    }
+    checkPending();
+  </script>
+</body>
+</html>
