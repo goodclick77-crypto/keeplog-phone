@@ -97,7 +97,7 @@
       <div id="form" style="display:none">
         <textarea id="rawInput" rows="3" placeholder="인스타·스레드·유튜브 링크를 붙여넣거나, 할 일을 적으세요"></textarea>
         <input id="memoInput" type="text" placeholder="한 줄 메모 (선택)" />
-        <button id="saveBtn" onclick="send()">PC로 보내기</button>
+        <button id="saveBtn" onclick="send()">저장하기</button>
         <div id="msg" class="msg"></div>
       </div>
     </div>
@@ -115,7 +115,7 @@
     <div class="card" id="histCard" style="display:none">
       <h2>보낸 기록</h2>
       <ul class="hist" id="hist"></ul>
-      <p class="tip" style="margin-top:10px">🟠 PC 대기 = PC가 꺼져 있어서 아직 못 가져감 (켜지면 자동으로 들어가요)<br>🟢 PC 도착 = PC 킵로그에 저장됨</p>
+
     </div>
 
     <div class="card" id="appCard" style="display:none">
@@ -198,99 +198,151 @@
     function getHist() { try { return JSON.parse(store.get(K_HIST) || '[]'); } catch (e) { return []; } }
     function setHist(h) { store.set(K_HIST, JSON.stringify(h.slice(0, 20))); }
 
-    function renderHist(pending) {
-      const h = getHist();
-      document.getElementById('histCard').style.display = h.length ? 'block' : 'none';
-      document.getElementById('hist').innerHTML = h.map(x => {
-        const waiting = pending ? pending.has(x.file) : !x.done;
-        return `<li><span class="t">${esc(x.label)}</span>
-          <span class="s ${waiting ? 'wait' : 'done'}">${waiting ? '🟠 PC 대기' : '🟢 PC 도착'}</span></li>`;
-      }).join('');
+    function renderHist() {
+      // 보낸 것은 이제 아래 목록에 바로 보이므로 따로 '보낸 기록'은 보여 주지 않는다
+      document.getElementById('histCard').style.display = 'none';
     }
 
-    // ── PC 가 올려 둔 목록 보기 · 메모/체크/삭제 ──
+    // ── 목록: GitHub 에 저장된 것 전부 (PC 가 꺼져 있어도) ──
+    // snapshot = PC 가 정리해 올린 목록(keeplog_list.json, 썸네일 포함)
+    // inbox    = 폰이 올렸지만 PC 가 아직 가져가지 않은 파일들(새 링크·할 일, 메모·체크·삭제)
     const LIST_FILE = 'keeplog_list.json';
-    let listItems = [];
+    let snapshot = [], inbox = {}, listItems = [], listTime = '';
     const PFN = { instagram: '인스타', threads: '스레드', youtube: '유튜브', tiktok: '틱톡', x: 'X', naver: '네이버', web: '웹' };
     const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+    function pfOf(u) {
+      u = (u || '').toLowerCase();
+      if (u.includes('instagram.com')) return 'instagram';
+      if (u.includes('threads.net') || u.includes('threads.com')) return 'threads';
+      if (u.includes('youtube.com') || u.includes('youtu.be')) return 'youtube';
+      if (u.includes('tiktok.com')) return 'tiktok';
+      if (u.includes('x.com/') || u.includes('twitter.com')) return 'x';
+      if (u.includes('naver.com')) return 'naver';
+      return 'web';
+    }
+    function ytThumb(u) {
+      const m = (u || '').match(/(?:youtu\.be\/|[?&]v=|shorts\/)([\w-]{11})/);
+      return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : '';
+    }
 
-    async function loadList(files) {
-      const f = files && files[LIST_FILE];
-      if (!f) return;
-      let txt = f.content || '';
-      if (f.truncated && f.raw_url) {
-        try { txt = await (await fetch(f.raw_url, { cache: 'no-store' })).text(); } catch (e) { return; }
+    async function readFiles(files) {
+      const f = files[LIST_FILE];
+      if (f) {
+        let txt = f.content || '';
+        if (f.truncated && f.raw_url) { try { txt = await (await fetch(f.raw_url, { cache: 'no-store' })).text(); } catch (e) {} }
+        try { const d = JSON.parse(txt); snapshot = d.items || []; listTime = d.updated_at || ''; } catch (e) {}
       }
-      try {
-        const d = JSON.parse(txt);
-        listItems = d.items || [];
-        document.getElementById('listTime').textContent = d.updated_at ? 'PC 기준 ' + d.updated_at.slice(5, 16).replace('-', '/') : '';
-      } catch (e) { return; }
+      const nextInbox = {};
+      for (const [name, fo] of Object.entries(files)) {
+        if (!name.startsWith('inbox_')) continue;
+        try { nextInbox[name] = JSON.parse(fo.content || '{}'); } catch (e) {}
+      }
+      inbox = nextInbox;
+      rebuild();
+    }
+
+    function rebuild() {
+      const items = snapshot.map(i => ({ ...i }));
+      for (const name of Object.keys(inbox).sort()) {
+        const o = inbox[name];
+        if (!o.action) {
+          const url = (o.url || '').trim();
+          if (url && items.some(i => i.url === url)) continue;
+          items.push({ id: 'f:' + name, file: name, url, pf: pfOf(url), title: url ? url.replace(/^https?:\/\/(www\.)?/, '') : (o.memo || ''),
+                       author: '', thumb: url ? ytThumb(url) : '', memo: url ? (o.memo || '') : '', status: o.status || 'todo',
+                       at: o.created_at || localStamp(), pending: true });
+        } else {
+          const it = items.find(i => String(i.id) === String(o.id));
+          if (!it) continue;
+          if (o.action === 'memo') it.memo = o.memo;
+          else if (o.action === 'status') it.status = o.status;
+          else if (o.action === 'delete') it.deleted = true;
+        }
+      }
+      listItems = items.filter(i => !i.deleted);
+      const waiting = listItems.filter(i => i.pending).length;
+      document.getElementById('listTime').textContent = waiting
+        ? `☁️ 저장됨 · 새 항목 ${waiting}개는 PC를 켜면 썸네일 정리`
+        : (listTime ? '☁️ 저장됨 · ' + listTime.slice(5, 16).replace('-', '/') : '☁️ 저장됨');
       renderList();
     }
 
     function renderList() {
       const t = todayStr();
       const todos = listItems.filter(i => !i.url && (i.status !== 'done' || i.at.slice(0, 10) >= t))
-        .sort((a, b) => a.at.localeCompare(b.at) || a.id - b.id);   // 체크해도 순서가 바뀌지 않게 (날짜순 고정)
-      const links = listItems.filter(i => i.url);
-      document.getElementById('todoCard').style.display = todos.length ? 'block' : 'none';
-      document.getElementById('todoList').innerHTML = todos.map(i => {
+        .sort((a, b) => a.at.localeCompare(b.at) || String(a.id).localeCompare(String(b.id)));   // 체크해도 순서 고정
+      const links = listItems.filter(i => i.url).sort((a, b) => b.at.localeCompare(a.at));
+      const q = s => `'${String(s).replace(/'/g, '')}'`;
+      document.getElementById('todoCard').style.display = (todos.length || links.length) ? 'block' : 'none';
+      document.getElementById('todoList').innerHTML = todos.length ? todos.map(i => {
         const d = i.at.slice(0, 10), dn = i.status === 'done';
         const lab = d === t ? '오늘' : `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
-        return `<div class="todo ${dn ? 'done' : ''}" onclick="toggleTodo(${i.id})"><span class="ck">${dn ? '✓' : ''}</span>
+        return `<div class="todo ${dn ? 'done' : ''}" onclick="toggleTodo(${q(i.id)})"><span class="ck">${dn ? '✓' : ''}</span>
           <span class="tt">${esc(i.memo || i.title)}</span><span class="dt ${d === t ? 'today' : ''}">${lab}</span></div>`;
-      }).join('');
+      }).join('') : '<div style="color:var(--sub);font-size:14px;padding:6px 2px">할 일이 없어요</div>';
       document.getElementById('linkWrap').style.display = links.length ? 'block' : 'none';
       document.getElementById('linkCount').textContent = links.length + '개';
       document.getElementById('linkGrid').innerHTML = links.map(i => `
         <div class="lc">
           <a class="th" href="${esc(i.url)}" target="_blank" rel="noopener">
-            ${i.thumb ? `<img src="${esc(i.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="thumbErr(this, ${i.id})">` : `<div class="nt">${esc(i.title)}</div>`}
+            ${i.thumb ? `<img src="${esc(i.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="thumbErr(this, ${q(i.id)})">` : `<div class="nt">${esc(i.title)}</div>`}
             <span class="pf pf-${i.pf}">${PFN[i.pf] || '웹'}</span>
           </a>
           <div class="bd">
             <a class="tl" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title || i.url)}</a>
-            <input type="text" value="${esc(i.memo)}" placeholder="✏️ 메모" onchange="saveMemo(${i.id}, this.value)">
+            <input type="text" value="${esc(i.memo)}" placeholder="✏️ 메모" onchange="saveMemo(${q(i.id)}, this.value)">
             <div class="row"><span>${i.at.slice(5, 10).replace('-', '/')}${i.author ? ' · @' + esc(i.author.replace(/^@/, '')) : ''}</span>
-              <button class="del" onclick="delItem(${i.id})">삭제</button></div>
+              <button class="del" onclick="delItem(${q(i.id)})">삭제</button></div>
           </div>
         </div>`).join('');
     }
 
     function thumbErr(img, id) {
-      const it = listItems.find(x => x.id === id);
+      const it = listItems.find(x => String(x.id) === String(id));
       if (it && !img.dataset.retry && it.thumb) { img.dataset.retry = '1'; img.src = 'https://wsrv.nl/?url=' + encodeURIComponent(it.thumb); return; }
       img.parentElement.insertAdjacentHTML('afterbegin', `<div class="nt">${esc(it ? it.title : '')}</div>`); img.remove();
     }
 
-    async function sendAction(obj) {
-      const file = `inbox_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.json`;
+    // GitHub 수신함에 파일 쓰기/고치기/지우기 (content 가 null 이면 삭제)
+    async function putFile(name, obj) {
       try {
         const r = await fetch(`https://api.github.com/gists/${gist()}`, {
           method: 'PATCH',
           headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
-          body: JSON.stringify({ files: { [file]: { content: JSON.stringify(obj) } } }),
+          body: JSON.stringify({ files: { [name]: obj === null ? null : { content: JSON.stringify(obj) } } }),
         });
         return r.ok;
       } catch (e) { return false; }
     }
-    async function toggleTodo(id) {
-      const it = listItems.find(x => x.id === id); if (!it) return;
-      it.status = it.status === 'done' ? 'todo' : 'done'; renderList();
-      if (!await sendAction({ action: 'status', id, status: it.status })) alert('인터넷 연결을 확인해 주세요.');
+    const newName = () => `inbox_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.json`;
+    // 바꾸기: 아직 PC 가 안 가져간 새 항목이면 그 파일을 고치고, 이미 정리된 항목이면 변경 파일을 하나 추가
+    async function change(id, patch) {
+      let ok;
+      if (String(id).startsWith('f:')) {
+        const name = String(id).slice(2);
+        if (patch === null) { delete inbox[name]; rebuild(); ok = await putFile(name, null); }
+        else { inbox[name] = { ...inbox[name], ...patch }; rebuild(); ok = await putFile(name, inbox[name]); }
+      } else {
+        const name = newName();
+        const obj = patch === null ? { action: 'delete', id } : patch.memo !== undefined ? { action: 'memo', id, memo: patch.memo } : { action: 'status', id, status: patch.status };
+        // ① GitHub 목록 파일을 바로 고침 (삭제면 빼고, 메모·체크면 값 바꿈)
+        snapshot = patch === null ? snapshot.filter(i => String(i.id) !== String(id))
+                                  : snapshot.map(i => String(i.id) === String(id) ? { ...i, ...patch } : i);
+        rebuild();
+        ok = await putFile(LIST_FILE, { items: snapshot, updated_at: listTime || localStamp() });
+        // ② PC 에도 알림 (PC 를 켜면 PC 데이터에도 반영)
+        ok = (await putFile(name, obj)) && ok;
+      }
+      if (!ok) alert('저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
     }
-    async function saveMemo(id, memo) {
-      const it = listItems.find(x => x.id === id); if (it) it.memo = memo;
-      if (!await sendAction({ action: 'memo', id, memo })) alert('메모를 저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
+    function toggleTodo(id) {
+      const it = listItems.find(x => String(x.id) === String(id)); if (!it) return;
+      change(id, { status: it.status === 'done' ? 'todo' : 'done' });
     }
-    async function delItem(id) {
-      if (!confirm('이 항목을 삭제할까요? PC에서도 지워져요.')) return;
-      listItems = listItems.filter(x => x.id !== id); renderList();
-      await sendAction({ action: 'delete', id });
-    }
+    function saveMemo(id, memo) { change(id, { memo }); }
+    function delItem(id) { if (confirm('이 항목을 삭제할까요? PC에서도 지워져요.')) change(id, null); }
 
-    // 보낸 기록의 상태 확인 + PC 목록 받기 (수신함 Gist 한 번 읽기)
+    // GitHub 에서 목록 읽기
     async function checkPending() {
       if (!gist() || !tok()) return;
       try {
@@ -298,13 +350,7 @@
           headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json' }, cache: 'no-store',
         });
         if (!r.ok) return;
-        const fileObjs = (await r.json()).files || {};
-        loadList(fileObjs);
-        const files = Object.keys(fileObjs);
-        const pending = new Set(files.filter(f => f.startsWith('inbox_')));
-        const h = getHist().map(x => ({ ...x, done: !pending.has(x.file) }));
-        setHist(h);
-        renderHist(pending);
+        await readFiles((await r.json()).files || {});
       } catch (e) {}
     }
 
@@ -318,31 +364,30 @@
       const url = m ? m[0].replace(/[.,);\]]+$/, '') : '';
       const rest = (url ? raw.replace(m[0], '') : raw).trim();
       const memo = [rest, memoExtra].filter(Boolean).join(' ').trim();
-      const file = `inbox_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.json`;
+      const file = newName();
+      const sent = { url, memo, created_at: localStamp() };
 
       btn.disabled = true; btn.textContent = '보내는 중...'; msg.className = 'msg';
       try {
         const r = await fetch(`https://api.github.com/gists/${gist()}`, {
           method: 'PATCH',
           headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
-          body: JSON.stringify({ files: { [file]: { content: JSON.stringify({ url, memo, created_at: localStamp() }) } } }),
+          body: JSON.stringify({ files: { [file]: { content: JSON.stringify(sent) } } }),
         });
         if (r.status === 401) throw new Error('연결 열쇠(토큰)가 만료됐어요. PC에서 📱 폰 연결을 다시 하고 QR을 다시 찍어 주세요.');
         if (r.status === 404) throw new Error('수신함을 찾을 수 없어요. PC에서 📱 폰 연결 QR을 다시 찍어 주세요.');
         if (!r.ok) throw new Error('GitHub 응답 ' + r.status);
-        const label = url ? url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) : memo.slice(0, 60);
-        setHist([{ file, label, done: false }, ...getHist()]);
-        renderHist();
+        inbox[file] = sent; rebuild();   // 바로 목록에 보이게
         msg.className = 'msg ok';
-        msg.textContent = '✅ 보냈어요! PC 킵로그가 켜져 있으면 몇 초 안에 들어가요.';
+        msg.textContent = '✅ 저장했어요! (PC가 꺼져 있어도 저장돼요. PC를 켜면 거기서도 보여요)';
         document.getElementById('rawInput').value = '';
         document.getElementById('memoInput').value = '';
-        setTimeout(checkPending, 8000);
+        setTimeout(checkPending, 6000);
       } catch (e) {
         msg.className = 'msg err';
         msg.textContent = '❌ 못 보냈어요: ' + (e.message === 'Failed to fetch' ? '인터넷 연결을 확인하세요.' : e.message);
       } finally {
-        btn.disabled = false; btn.textContent = 'PC로 보내기';
+        btn.disabled = false; btn.textContent = '저장하기';
       }
     }
 
