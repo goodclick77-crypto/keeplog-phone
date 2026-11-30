@@ -125,7 +125,7 @@
     </div>
 
     <div class="card" id="tipCard" style="display:none">
-      <h2>💡 공유 메뉴에 추가하기 (추천)</h2>
+      <h2>💡 아이폰: 홈 화면에 추가하기</h2>
       <p class="tip">
         <b>안드로이드(크롬/삼성인터넷)</b>: 메뉴(⋮ 또는 ≡) → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b><br>
         → 이제 인스타·유튜브에서 <b>공유 → 킵로그</b>을 누르면 바로 보내져요.<br><br>
@@ -177,7 +177,8 @@
       try { if (window.KeeplogNative) KeeplogNative.setCreds(gist() || '', tok() || ''); } catch (e) {}
       document.getElementById('needSetup').style.display = ok ? 'none' : 'block';
       document.getElementById('form').style.display = ok ? 'block' : 'none';
-      document.getElementById('tipCard').style.display = ok && !IN_APP ? 'block' : 'none';
+      // 안드로이드는 앱으로 연결하므로 '홈 화면에 추가' 안내는 아이폰 등에서만
+      document.getElementById('tipCard').style.display = ok && !IN_APP && !/Android/.test(navigator.userAgent) ? 'block' : 'none';
       document.getElementById('appCard').style.display = ok && !IN_APP && /Android/.test(navigator.userAgent) ? 'block' : 'none';
       renderHist();
     }
