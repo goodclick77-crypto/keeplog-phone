@@ -65,31 +65,13 @@
     .link-btn:active { background: var(--surface-2) !important; }
     .sec { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 2px 10px; }
     .sec h2 { margin: 0; } .sec small { color: var(--sub); font-size: 12px; }
-    .todo { display: flex; align-items: flex-start; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--border); font-size: 15px; }
+    .todo { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--border); font-size: 15px; }
     .todo:first-of-type { border-top: 0; }
-    .todo .ck { width: 24px; height: 24px; margin-top: 1px; border-radius: 7px; border: 2px solid var(--ok); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+    .todo .ck { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--ok); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 14px; }
     .todo.done .ck { background: var(--ok); }
     .todo.done .tt { text-decoration: line-through; color: var(--sub); }
-    .todo .tb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; cursor: pointer; }
-    .todo .tt {
-      line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-    }
-    .todo.expanded .tt {
-      display: block; -webkit-line-clamp: unset; overflow: auto;
-      white-space: pre-wrap; max-height: 50vh;
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
-      padding: 10px 12px; font-size: 14px; line-height: 1.6;
-    }
-    .todo.done.expanded .tt { text-decoration: none; }
-    .todo .tmore { display: none; gap: 6px; align-items: center; }
-    .todo.is-long .tmore, .todo.expanded .tmore { display: flex; }
-    .todo .mb {
-      width: auto; min-height: 26px; padding: 2px 9px; border-radius: 999px;
-      font-size: 12px; font-weight: 700; background: var(--surface-2); color: var(--accent);
-      border: 1px solid var(--border);
-    }
-    .todo .dt { font-size: 12px; color: var(--sub); white-space: nowrap; margin-top: 3px; }
+    .todo .tt { flex: 1; min-width: 0; }
+    .todo .dt { font-size: 12px; color: var(--sub); white-space: nowrap; }
     .todo .dt.today { color: #fff; background: #e0532f; border-radius: 6px; padding: 1px 6px; font-weight: 700; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .lc { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
@@ -237,7 +219,6 @@
     // inbox    = 폰이 올렸지만 PC 가 아직 가져가지 않은 파일들(새 링크·할 일, 메모·체크·삭제)
     const LIST_FILE = 'keeplog_list.json';
     let snapshot = [], inbox = {}, listItems = [], listTime = '';
-    const expandedTodos = new Set();
     const PFN = { instagram: '인스타', threads: '스레드', youtube: '유튜브', tiktok: '틱톡', x: 'X', naver: '네이버', web: '웹' };
     const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
     function pfOf(u) {
@@ -313,23 +294,9 @@
       document.getElementById('todoList').innerHTML = todos.length ? todos.map(i => {
         const d = i.at.slice(0, 10), dn = i.status === 'done';
         const lab = d === t ? '오늘' : `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
-        const txt = String(i.memo || i.title || '');
-        const exp = expandedTodos.has(String(i.id));
-        return `<div class="todo ${dn ? 'done' : ''} ${exp ? 'expanded is-long' : ''}" data-tid="${esc(i.id)}">
-          <span class="ck" onclick="event.stopPropagation(); toggleTodo(${q(i.id)})">${dn ? '✓' : ''}</span>
-          <div class="tb" onclick="onPhoneTodoClick(this, ${q(i.id)})">
-            <span class="tt">${esc(txt)}</span>
-            <div class="tmore">
-              <button type="button" class="mb" onclick="event.stopPropagation(); togglePhoneExpand(${q(i.id)})">${exp ? '▴ 접기' : `▾ 펼쳐보기 (${txt.length.toLocaleString()}자)`}</button>
-            </div>
-          </div>
-          <span class="dt ${d === t ? 'today' : ''}">${lab}</span></div>`;
+        return `<div class="todo ${dn ? 'done' : ''}" onclick="toggleTodo(${q(i.id)})"><span class="ck">${dn ? '✓' : ''}</span>
+          <span class="tt">${esc(i.memo || i.title)}</span><span class="dt ${d === t ? 'today' : ''}">${lab}</span></div>`;
       }).join('') : '<div style="color:var(--sub);font-size:14px;padding:6px 2px">할 일이 없어요</div>';
-      document.querySelectorAll('#todoList .todo').forEach(row => {
-        if (row.classList.contains('expanded')) return;
-        const el = row.querySelector('.tt');
-        if (el && el.scrollHeight > el.clientHeight + 2) row.classList.add('is-long');
-      });
       document.getElementById('linkWrap').style.display = links.length ? 'block' : 'none';
       document.getElementById('linkCount').textContent = links.length + '개';
       document.getElementById('linkGrid').innerHTML = links.map(i => `
@@ -384,20 +351,6 @@
         ok = (await putFile(name, obj)) && ok;
       }
       if (!ok) alert('저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
-    }
-    function onPhoneTodoClick(tb, id) {
-      const row = tb.closest('.todo');
-      if (row && (row.classList.contains('is-long') || row.classList.contains('expanded'))) {
-        togglePhoneExpand(id);
-      } else {
-        toggleTodo(id);
-      }
-    }
-    function togglePhoneExpand(id) {
-      const key = String(id);
-      if (expandedTodos.has(key)) expandedTodos.delete(key);
-      else expandedTodos.add(key);
-      renderList();
     }
     function toggleTodo(id) {
       const it = listItems.find(x => String(x.id) === String(id)); if (!it) return;
