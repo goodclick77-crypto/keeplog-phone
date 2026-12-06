@@ -67,10 +67,14 @@
     .sec h2 { margin: 0; } .sec small { color: var(--sub); font-size: 12px; }
     .todo { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--border); font-size: 15px; }
     .todo:first-of-type { border-top: 0; }
-    .todo .ck { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--ok); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 14px; }
+    .todo .ck { align-self: flex-start; margin-top: 1px; width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--ok); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 14px; }
     .todo.done .ck { background: var(--ok); }
     .todo.done .tt { text-decoration: line-through; color: var(--sub); }
-    .todo .tt { flex: 1; min-width: 0; }
+    .todo .tw { flex: 1; min-width: 0; }
+    .todo .tt { display: block; white-space: pre-line; }
+    .todo .tt.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .todo .more { width: auto; min-height: 28px; padding: 2px 0; margin-top: 2px; background: none; color: var(--accent); font-size: 13px; font-weight: 600; }
+    .todo .more[hidden] { display: none; }
     .todo .dt { font-size: 12px; color: var(--sub); white-space: nowrap; }
     .todo .dt.today { color: #fff; background: #e0532f; border-radius: 6px; padding: 1px 6px; font-weight: 700; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -95,7 +99,9 @@
     .star { width: auto; min-height: 32px; min-width: 32px; padding: 2px 6px; background: none; color: #94a3b8; font-size: 18px; line-height: 1; }
     .star.on { color: #f59e0b; }
     .star:active { background: var(--surface-2) !important; }
-    .lc .row .acts { display: flex; align-items: center; gap: 2px; }
+    .lc .row .acts { display: flex; align-items: center; gap: 0; }
+    .lc .share { width: auto; min-height: 32px; min-width: 30px; padding: 2px 4px; background: none; font-size: 16px; line-height: 1; }
+    .lc .share:active { background: var(--surface-2) !important; }
     .empty { color: var(--sub); font-size: 14px; padding: 6px 2px; line-height: 1.6; }
   </style>
 </head>
@@ -265,7 +271,7 @@
       }
       const nextInbox = {};
       for (const [name, fo] of Object.entries(files)) {
-        if (!name.startsWith('inbox_')) continue;
+        if (!name.startsWith('inbox_') && !name.startsWith('pin_')) continue;
         try { nextInbox[name] = JSON.parse(fo.content || '{}'); } catch (e) {}
       }
       inbox = nextInbox;
@@ -308,6 +314,27 @@
       renderList();
       window.scrollTo(0, 0);
     }
+    // 긴 할 일 메모: 2줄까지만 보이고 '더보기/접기' (펼친 것은 기억)
+    const K_OPEN = 'keeplog_open_memos';
+    const openMemos = new Set((() => { try { return JSON.parse(store.get(K_OPEN) || '[]'); } catch (e) { return []; } })());
+    function markLongMemos() {
+      document.querySelectorAll('#todoList .todo').forEach(row => {
+        const tt = row.querySelector('.tt'), btn = row.querySelector('.more');
+        if (!tt || !btn) return;
+        const wasOpen = !tt.classList.contains('clamp');
+        if (wasOpen) tt.classList.add('clamp');
+        const long = tt.scrollHeight > tt.clientHeight + 2;
+        if (wasOpen) tt.classList.remove('clamp');
+        btn.hidden = !long;
+      });
+    }
+    function toggleMore(btn, id) {
+      const tt = btn.parentElement.querySelector('.tt');
+      const open = tt.classList.toggle('clamp') === false;
+      btn.textContent = open ? '접기' : '더보기';
+      if (open) openMemos.add(String(id)); else openMemos.delete(String(id));
+      store.set(K_OPEN, JSON.stringify([...openMemos]));
+    }
     function renderList() {
       const t = todayStr(), arch = view === 'archive';
       const pinned = listItems.filter(i => i.pin);
@@ -326,10 +353,11 @@
         const d = i.at.slice(0, 10), dn = i.status === 'done';
         const lab = d === t ? '오늘' : `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
         return `<div class="todo ${dn ? 'done' : ''}" onclick="toggleTodo(${q(i.id)})"><span class="ck">${dn ? '✓' : ''}</span>
-          <span class="tt">${esc(i.memo || i.title)}</span><span class="dt ${d === t ? 'today' : ''}">${lab}</span>${star(i)}</div>`;
+          <span class="tw"><span class="tt ${openMemos.has(String(i.id)) ? '' : 'clamp'}">${esc(i.memo || i.title)}</span><button class="more" hidden onclick="event.stopPropagation(); toggleMore(this, ${q(i.id)})">${openMemos.has(String(i.id)) ? '접기' : '더보기'}</button></span><span class="dt ${d === t ? 'today' : ''}">${lab}</span>${star(i)}</div>`;
       }).join('') : (arch && !links.length
         ? '<div class="empty">아직 비어 있어요.<br>나중에 다시 볼 링크·할 일에서 <b>☆</b>를 누르면 여기에 모여요.</div>'
         : '<div class="empty">할 일이 없어요</div>');
+      markLongMemos();
       document.getElementById('linkWrap').style.display = links.length ? 'block' : 'none';
       document.getElementById('linkCount').textContent = links.length + '개';
       document.getElementById('linkGrid').innerHTML = links.map(i => `
@@ -342,7 +370,7 @@
             <a class="tl" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title || i.url)}</a>
             <input type="text" value="${esc(i.memo)}" placeholder="✏️ 메모" onchange="saveMemo(${q(i.id)}, this.value)">
             <div class="row"><span>${i.at.slice(5, 10).replace('-', '/')}${i.author ? ' · @' + esc(i.author.replace(/^@/, '')) : ''}</span>
-              <span class="acts">${star(i)}<button class="del" onclick="delItem(${q(i.id)})">삭제</button></span></div>
+              <span class="acts"><button class="share" onclick="shareItem(${q(i.id)})" aria-label="공유">📤</button>${star(i)}<button class="del" onclick="delItem(${q(i.id)})">삭제</button></span></div>
           </div>
         </div>`).join('');
     }
@@ -364,7 +392,7 @@
         return r.ok;
       } catch (e) { return false; }
     }
-    const newName = () => `inbox_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.json`;
+    const newName = (pre = 'inbox_') => `${pre}${Date.now()}_${Math.random().toString(36).slice(2, 8)}.json`;
     // 바꾸기: 아직 PC 가 안 가져간 새 항목이면 그 파일을 고치고, 이미 정리된 항목이면 변경 파일을 하나 추가
     async function change(id, patch) {
       let ok;
@@ -373,7 +401,8 @@
         if (patch === null) { delete inbox[name]; rebuild(); ok = await putFile(name, null); }
         else { inbox[name] = { ...inbox[name], ...patch }; rebuild(); ok = await putFile(name, inbox[name]); }
       } else {
-        const name = newName();
+        // 별 표시는 pin_ 파일로 (옛 버전 PC 가 모르는 명령이라 버리는 것 방지)
+        const name = newName(patch && patch.pin !== undefined ? 'pin_' : 'inbox_');
         const obj = patch === null ? { action: 'delete', id }
           : patch.memo !== undefined ? { action: 'memo', id, memo: patch.memo }
           : patch.pin !== undefined ? { action: 'pin', id, pin: patch.pin }
@@ -393,6 +422,16 @@
       change(id, { status: it.status === 'done' ? 'todo' : 'done' });
     }
     function saveMemo(id, memo) { change(id, { memo }); }
+    // 공유: 앱 안이면 안드로이드 공유 창(카톡 등), 아니면 브라우저 공유 → 안 되면 복사
+    async function shareItem(id) {
+      const it = listItems.find(x => String(x.id) === String(id)); if (!it || !it.url) return;
+      const title = (it.title && it.title !== it.url) ? it.title.slice(0, 100) : '';
+      const txt = title ? `${title}
+${it.url}` : it.url;
+      try { if (window.KeeplogNative && KeeplogNative.share) { KeeplogNative.share(txt); return; } } catch (e) {}
+      if (navigator.share) { try { await navigator.share({ title, text: title, url: it.url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(txt); alert('링크를 복사했어요. 붙여넣어 보내세요.'); } catch (e) { prompt('이 링크를 복사하세요', it.url); }
+    }
     function togglePin(id) {
       const it = listItems.find(x => String(x.id) === String(id)); if (!it) return;
       change(id, { pin: it.pin ? 0 : 1 });
