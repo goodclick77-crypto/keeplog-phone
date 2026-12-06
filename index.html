@@ -88,6 +88,15 @@
     .lc .row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--sub); }
     .lc .del { width: auto; min-height: 32px; background: none; color: var(--err); font-size: 12px; padding: 2px 6px; }
     .lc .del:active { background: var(--err-soft) !important; }
+    .tabs { display: flex; gap: 6px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
+    .tabs button { flex: 1; min-height: 40px; padding: 8px 10px; font-size: 14px; background: none; color: var(--sub); border-radius: 9px; }
+    .tabs button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+    .tabs button:active:not(.on) { background: var(--surface) !important; }
+    .star { width: auto; min-height: 32px; min-width: 32px; padding: 2px 6px; background: none; color: #94a3b8; font-size: 18px; line-height: 1; }
+    .star.on { color: #f59e0b; }
+    .star:active { background: var(--surface-2) !important; }
+    .lc .row .acts { display: flex; align-items: center; gap: 2px; }
+    .empty { color: var(--sub); font-size: 14px; padding: 6px 2px; line-height: 1.6; }
   </style>
 </head>
 <body>
@@ -110,13 +119,18 @@
       </div>
     </div>
 
+    <div class="tabs" id="tabs" style="display:none">
+      <button id="tabMain" class="on" onclick="setView('main')">📋 목록</button>
+      <button id="tabArchive" onclick="setView('archive')">⭐ 중요 보관함 <span id="pinCount"></span></button>
+    </div>
+
     <div class="card" id="todoCard" style="display:none">
-      <div class="sec"><h2>📅 할 일</h2><small id="listTime"></small></div>
+      <div class="sec"><h2 id="todoHead">📅 할 일</h2><small id="listTime"></small></div>
       <div id="todoList"></div>
     </div>
 
     <div id="linkWrap" style="display:none; margin-bottom: 14px">
-      <div class="sec"><h2>🔗 모아둔 링크 <span id="linkCount" style="color:var(--sub);font-weight:700"></span></h2></div>
+      <div class="sec"><h2><span id="linkHead">🔗 모아둔 링크</span> <span id="linkCount" style="color:var(--sub);font-weight:700"></span></h2></div>
       <div class="grid" id="linkGrid"></div>
     </div>
 
@@ -267,12 +281,13 @@
           if (url && items.some(i => i.url && urlKey(i.url) === urlKey(url))) continue;   // 같은 게시물이면 하나만
           items.push({ id: 'f:' + name, file: name, url, pf: pfOf(url), title: url ? url.replace(/^https?:\/\/(www\.)?/, '') : (o.memo || ''),
                        author: '', thumb: url ? ytThumb(url) : '', memo: url ? (o.memo || '') : '', status: o.status || 'todo',
-                       at: o.created_at || localStamp(), pending: true });
+                       at: o.created_at || localStamp(), pin: o.pin ? 1 : 0, pending: true });
         } else {
           const it = items.find(i => String(i.id) === String(o.id));
           if (!it) continue;
           if (o.action === 'memo') it.memo = o.memo;
           else if (o.action === 'status') it.status = o.status;
+          else if (o.action === 'pin') it.pin = o.pin ? 1 : 0;
           else if (o.action === 'delete') it.deleted = true;
         }
       }
@@ -284,19 +299,37 @@
       renderList();
     }
 
+    // 중요 보관함: 별(pin)을 누른 항목은 '목록'에서 빠지고 '중요 보관함'에서만 보인다 (PC 와 같은 규칙)
+    let view = 'main';
+    function setView(v) {
+      view = v;
+      document.getElementById('tabMain').classList.toggle('on', v === 'main');
+      document.getElementById('tabArchive').classList.toggle('on', v === 'archive');
+      renderList();
+      window.scrollTo(0, 0);
+    }
     function renderList() {
-      const t = todayStr();
-      const todos = listItems.filter(i => !i.url && (i.status !== 'done' || i.at.slice(0, 10) >= t))
+      const t = todayStr(), arch = view === 'archive';
+      const pinned = listItems.filter(i => i.pin);
+      const base = listItems.filter(i => arch ? i.pin : !i.pin);
+      const todos = base.filter(i => !i.url && (arch || i.status !== 'done' || i.at.slice(0, 10) >= t))
         .sort((a, b) => a.at.localeCompare(b.at) || String(a.id).localeCompare(String(b.id)));   // 체크해도 순서 고정
-      const links = listItems.filter(i => i.url).sort((a, b) => b.at.localeCompare(a.at));
+      const links = base.filter(i => i.url).sort((a, b) => b.at.localeCompare(a.at));
       const q = s => `'${String(s).replace(/'/g, '')}'`;
-      document.getElementById('todoCard').style.display = (todos.length || links.length) ? 'block' : 'none';
+      const star = i => `<button class="star ${i.pin ? 'on' : ''}" onclick="event.stopPropagation(); togglePin(${q(i.id)})" aria-label="${i.pin ? '중요 보관함에서 빼기' : '중요 보관함에 넣기'}">${i.pin ? '★' : '☆'}</button>`;
+      document.getElementById('tabs').style.display = listItems.length ? 'flex' : 'none';
+      document.getElementById('pinCount').textContent = pinned.length ? pinned.length : '';
+      document.getElementById('todoHead').textContent = arch ? '⭐ 중요한 할 일' : '📅 할 일';
+      document.getElementById('linkHead').textContent = arch ? '⭐ 중요한 링크' : '🔗 모아둔 링크';
+      document.getElementById('todoCard').style.display = (arch ? (todos.length || !links.length) : (todos.length || links.length)) ? 'block' : 'none';
       document.getElementById('todoList').innerHTML = todos.length ? todos.map(i => {
         const d = i.at.slice(0, 10), dn = i.status === 'done';
         const lab = d === t ? '오늘' : `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
         return `<div class="todo ${dn ? 'done' : ''}" onclick="toggleTodo(${q(i.id)})"><span class="ck">${dn ? '✓' : ''}</span>
-          <span class="tt">${esc(i.memo || i.title)}</span><span class="dt ${d === t ? 'today' : ''}">${lab}</span></div>`;
-      }).join('') : '<div style="color:var(--sub);font-size:14px;padding:6px 2px">할 일이 없어요</div>';
+          <span class="tt">${esc(i.memo || i.title)}</span><span class="dt ${d === t ? 'today' : ''}">${lab}</span>${star(i)}</div>`;
+      }).join('') : (arch && !links.length
+        ? '<div class="empty">아직 비어 있어요.<br>나중에 다시 볼 링크·할 일에서 <b>☆</b>를 누르면 여기에 모여요.</div>'
+        : '<div class="empty">할 일이 없어요</div>');
       document.getElementById('linkWrap').style.display = links.length ? 'block' : 'none';
       document.getElementById('linkCount').textContent = links.length + '개';
       document.getElementById('linkGrid').innerHTML = links.map(i => `
@@ -309,7 +342,7 @@
             <a class="tl" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title || i.url)}</a>
             <input type="text" value="${esc(i.memo)}" placeholder="✏️ 메모" onchange="saveMemo(${q(i.id)}, this.value)">
             <div class="row"><span>${i.at.slice(5, 10).replace('-', '/')}${i.author ? ' · @' + esc(i.author.replace(/^@/, '')) : ''}</span>
-              <button class="del" onclick="delItem(${q(i.id)})">삭제</button></div>
+              <span class="acts">${star(i)}<button class="del" onclick="delItem(${q(i.id)})">삭제</button></span></div>
           </div>
         </div>`).join('');
     }
@@ -341,7 +374,10 @@
         else { inbox[name] = { ...inbox[name], ...patch }; rebuild(); ok = await putFile(name, inbox[name]); }
       } else {
         const name = newName();
-        const obj = patch === null ? { action: 'delete', id } : patch.memo !== undefined ? { action: 'memo', id, memo: patch.memo } : { action: 'status', id, status: patch.status };
+        const obj = patch === null ? { action: 'delete', id }
+          : patch.memo !== undefined ? { action: 'memo', id, memo: patch.memo }
+          : patch.pin !== undefined ? { action: 'pin', id, pin: patch.pin }
+          : { action: 'status', id, status: patch.status };
         // ① GitHub 목록 파일을 바로 고침 (삭제면 빼고, 메모·체크면 값 바꿈)
         snapshot = patch === null ? snapshot.filter(i => String(i.id) !== String(id))
                                   : snapshot.map(i => String(i.id) === String(id) ? { ...i, ...patch } : i);
@@ -357,7 +393,15 @@
       change(id, { status: it.status === 'done' ? 'todo' : 'done' });
     }
     function saveMemo(id, memo) { change(id, { memo }); }
-    function delItem(id) { if (confirm('이 항목을 삭제할까요? PC에서도 지워져요.')) change(id, null); }
+    function togglePin(id) {
+      const it = listItems.find(x => String(x.id) === String(id)); if (!it) return;
+      change(id, { pin: it.pin ? 0 : 1 });
+    }
+    function delItem(id) {
+      const it = listItems.find(x => String(x.id) === String(id));
+      const ask = it && it.pin ? '⭐ 중요 보관함 항목이에요. 정말 삭제할까요?\nPC에서도 지워지고 되돌릴 수 없어요.' : '이 항목을 삭제할까요? PC에서도 지워져요.';
+      if (confirm(ask)) change(id, null);
+    }
 
     // GitHub 에서 목록 읽기
     async function checkPending() {
