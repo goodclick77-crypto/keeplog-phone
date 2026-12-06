@@ -71,6 +71,13 @@
     .todo.done .ck { background: var(--ok); }
     .todo.done .tt { text-decoration: line-through; color: var(--sub); }
     .todo .tw { flex: 1; min-width: 0; }
+    .todo-hint { font-size: 12.5px; color: var(--sub); margin: -4px 2px 6px; }
+    .todo-hint b { color: var(--ok); }
+    .done-toggle { width: 100%; min-height: 40px; margin-top: 8px; background: var(--surface-2); color: var(--sub); font-size: 13.5px; padding: 8px; border-radius: 9px; }
+    .done-list { margin-top: 4px; }
+    .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1e293b; color: #fff; font-size: 14px; font-weight: 600;
+             padding: 10px 16px; border-radius: 99px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; white-space: nowrap; }
+    .toast.on { opacity: .95; }
     .todo .tt { display: block; white-space: pre-line; }
     .todo .tt.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .todo .more { width: auto; min-height: 28px; padding: 2px 0; margin-top: 2px; background: none; color: var(--accent); font-size: 13px; font-weight: 600; }
@@ -132,6 +139,7 @@
 
     <div class="card" id="todoCard" style="display:none">
       <div class="sec"><h2 id="todoHead">📅 할 일</h2><small id="listTime"></small></div>
+      <p class="todo-hint">네모를 누르면 <b>완료 ✓</b> · 다시 누르면 취소</p>
       <div id="todoList"></div>
     </div>
 
@@ -335,12 +343,17 @@
       if (open) openMemos.add(String(id)); else openMemos.delete(String(id));
       store.set(K_OPEN, JSON.stringify([...openMemos]));
     }
+    const justDone = new Set();   // 이번에 체크한 할 일은 바로 사라지지 않게 (줄 그은 채로 남김)
+    let showDone = false;
     function renderList() {
       const t = todayStr(), arch = view === 'archive';
       const pinned = listItems.filter(i => i.pin);
       const base = listItems.filter(i => arch ? i.pin : !i.pin);
-      const todos = base.filter(i => !i.url && (arch || i.status !== 'done' || i.at.slice(0, 10) >= t))
+      // 완료한 할 일: 방금 체크한 것·오늘 것은 그 자리에 줄 그어 두고, 나머지는 아래 '완료한 일' 접기 칸으로
+      const keep = i => arch || i.status !== 'done' || i.at.slice(0, 10) >= t || justDone.has(String(i.id));
+      const todos = base.filter(i => !i.url && keep(i))
         .sort((a, b) => a.at.localeCompare(b.at) || String(a.id).localeCompare(String(b.id)));   // 체크해도 순서 고정
+      const doneOld = base.filter(i => !i.url && !keep(i)).sort((a, b) => b.at.localeCompare(a.at));
       const links = base.filter(i => i.url).sort((a, b) => b.at.localeCompare(a.at));
       const q = s => `'${String(s).replace(/'/g, '')}'`;
       const star = i => `<button class="star ${i.pin ? 'on' : ''}" onclick="event.stopPropagation(); togglePin(${q(i.id)})" aria-label="${i.pin ? '중요 보관함에서 빼기' : '중요 보관함에 넣기'}">${i.pin ? '★' : '☆'}</button>`;
@@ -349,14 +362,17 @@
       document.getElementById('todoHead').textContent = arch ? '⭐ 중요한 할 일' : '📅 할 일';
       document.getElementById('linkHead').textContent = arch ? '⭐ 중요한 링크' : '🔗 모아둔 링크';
       document.getElementById('todoCard').style.display = (arch ? (todos.length || !links.length) : (todos.length || links.length)) ? 'block' : 'none';
-      document.getElementById('todoList').innerHTML = todos.length ? todos.map(i => {
+      const row = i => {
         const d = i.at.slice(0, 10), dn = i.status === 'done';
         const lab = d === t ? '오늘' : `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
         return `<div class="todo ${dn ? 'done' : ''}" onclick="toggleTodo(${q(i.id)})"><span class="ck">${dn ? '✓' : ''}</span>
           <span class="tw"><span class="tt ${openMemos.has(String(i.id)) ? '' : 'clamp'}">${esc(i.memo || i.title)}</span><button class="more" hidden onclick="event.stopPropagation(); toggleMore(this, ${q(i.id)})">${openMemos.has(String(i.id)) ? '접기' : '더보기'}</button></span><span class="dt ${d === t ? 'today' : ''}">${lab}</span>${star(i)}</div>`;
-      }).join('') : (arch && !links.length
+      };
+      document.getElementById('todoList').innerHTML = (todos.length ? todos.map(row).join('') : (arch && !links.length
         ? '<div class="empty">아직 비어 있어요.<br>나중에 다시 볼 링크·할 일에서 <b>☆</b>를 누르면 여기에 모여요.</div>'
-        : '<div class="empty">할 일이 없어요</div>');
+        : '<div class="empty">할 일이 없어요</div>'))
+        + (doneOld.length ? `<button class="done-toggle" onclick="showDone = !showDone; renderList()">✅ 완료한 일 ${doneOld.length}개 ${showDone ? '접기 ▲' : '보기 ▼'}</button>`
+          + (showDone ? `<div class="done-list">${doneOld.map(row).join('')}</div>` : '') : '');
       markLongMemos();
       document.getElementById('linkWrap').style.display = links.length ? 'block' : 'none';
       document.getElementById('linkCount').textContent = links.length + '개';
@@ -419,7 +435,17 @@
     }
     function toggleTodo(id) {
       const it = listItems.find(x => String(x.id) === String(id)); if (!it) return;
-      change(id, { status: it.status === 'done' ? 'todo' : 'done' });
+      const done = it.status !== 'done';
+      if (done) justDone.add(String(id));
+      toast(done ? '✓ 완료했어요 · 다시 누르면 취소' : '완료를 취소했어요');
+      change(id, { status: done ? 'done' : 'todo' });
+    }
+    let toastTimer;
+    function toast(msg) {
+      let el = document.getElementById('toast');
+      if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.appendChild(el); }
+      el.textContent = msg; el.classList.add('on');
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 1800);
     }
     function saveMemo(id, memo) { change(id, { memo }); }
     // 공유: 앱 안이면 안드로이드 공유 창(카톡 등), 아니면 브라우저 공유 → 안 되면 복사
