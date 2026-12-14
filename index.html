@@ -65,24 +65,31 @@
     .link-btn:active { background: var(--surface-2) !important; }
     .sec { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 2px 10px; }
     .sec h2 { margin: 0; } .sec small { color: var(--sub); font-size: 12px; }
-    .todo { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--border); font-size: 15px; }
+    .todo { display: flex; align-items: flex-start; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--border); font-size: 15px; }
     .todo:first-of-type { border-top: 0; }
-    .todo .ck { align-self: flex-start; margin-top: 1px; width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--ok); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 14px; }
+    .todo .ck { width: 24px; height: 24px; margin-top: 1px; border-radius: 7px; border: 2px solid var(--ok); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
     .todo.done .ck { background: var(--ok); }
     .todo.done .tt { text-decoration: line-through; color: var(--sub); }
-    .todo .tw { flex: 1; min-width: 0; }
-    .todo-hint { font-size: 12.5px; color: var(--sub); margin: -4px 2px 6px; }
-    .todo-hint b { color: var(--ok); }
-    .done-toggle { width: 100%; min-height: 40px; margin-top: 8px; background: var(--surface-2); color: var(--sub); font-size: 13.5px; padding: 8px; border-radius: 9px; }
-    .done-list { margin-top: 4px; }
-    .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1e293b; color: #fff; font-size: 14px; font-weight: 600;
-             padding: 10px 16px; border-radius: 99px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; white-space: nowrap; }
-    .toast.on { opacity: .95; }
-    .todo .tt { display: block; white-space: pre-line; }
-    .todo .tt.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .todo .more { width: auto; min-height: 28px; padding: 2px 0; margin-top: 2px; background: none; color: var(--accent); font-size: 13px; font-weight: 600; }
-    .todo .more[hidden] { display: none; }
-    .todo .dt { font-size: 12px; color: var(--sub); white-space: nowrap; }
+    .todo .tb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; cursor: pointer; }
+    .todo .tt {
+      line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .todo.expanded .tt {
+      display: block; -webkit-line-clamp: unset; overflow: auto;
+      white-space: pre-wrap; max-height: 50vh;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; font-size: 14px; line-height: 1.6;
+    }
+    .todo.done.expanded .tt { text-decoration: none; }
+    .todo .tmore { display: none; gap: 6px; align-items: center; }
+    .todo.is-long .tmore, .todo.expanded .tmore { display: flex; }
+    .todo .mb {
+      width: auto; min-height: 26px; padding: 2px 9px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; background: var(--surface-2); color: var(--accent);
+      border: 1px solid var(--border);
+    }
+    .todo .dt { font-size: 12px; color: var(--sub); white-space: nowrap; margin-top: 3px; }
     .todo .dt.today { color: #fff; background: #e0532f; border-radius: 6px; padding: 1px 6px; font-weight: 700; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .lc { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
@@ -99,17 +106,6 @@
     .lc .row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--sub); }
     .lc .del { width: auto; min-height: 32px; background: none; color: var(--err); font-size: 12px; padding: 2px 6px; }
     .lc .del:active { background: var(--err-soft) !important; }
-    .tabs { display: flex; gap: 6px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
-    .tabs button { flex: 1; min-height: 40px; padding: 8px 10px; font-size: 14px; background: none; color: var(--sub); border-radius: 9px; }
-    .tabs button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
-    .tabs button:active:not(.on) { background: var(--surface) !important; }
-    .star { width: auto; min-height: 32px; min-width: 32px; padding: 2px 6px; background: none; color: #94a3b8; font-size: 18px; line-height: 1; }
-    .star.on { color: #f59e0b; }
-    .star:active { background: var(--surface-2) !important; }
-    .lc .row .acts { display: flex; align-items: center; gap: 0; }
-    .lc .share { width: auto; min-height: 32px; min-width: 30px; padding: 2px 4px; background: none; font-size: 16px; line-height: 1; }
-    .lc .share:active { background: var(--surface-2) !important; }
-    .empty { color: var(--sub); font-size: 14px; padding: 6px 2px; line-height: 1.6; }
   </style>
 </head>
 <body>
@@ -132,19 +128,13 @@
       </div>
     </div>
 
-    <div class="tabs" id="tabs" style="display:none">
-      <button id="tabMain" class="on" onclick="setView('main')">📋 목록</button>
-      <button id="tabArchive" onclick="setView('archive')">⭐ 중요 보관함 <span id="pinCount"></span></button>
-    </div>
-
     <div class="card" id="todoCard" style="display:none">
-      <div class="sec"><h2 id="todoHead">📅 할 일</h2><small id="listTime"></small></div>
-      <p class="todo-hint">네모를 누르면 <b>완료 ✓</b> · 다시 누르면 취소</p>
+      <div class="sec"><h2>📅 할 일</h2><small id="listTime"></small></div>
       <div id="todoList"></div>
     </div>
 
     <div id="linkWrap" style="display:none; margin-bottom: 14px">
-      <div class="sec"><h2><span id="linkHead">🔗 모아둔 링크</span> <span id="linkCount" style="color:var(--sub);font-weight:700"></span></h2></div>
+      <div class="sec"><h2>🔗 모아둔 링크 <span id="linkCount" style="color:var(--sub);font-weight:700"></span></h2></div>
       <div class="grid" id="linkGrid"></div>
     </div>
 
@@ -247,6 +237,7 @@
     // inbox    = 폰이 올렸지만 PC 가 아직 가져가지 않은 파일들(새 링크·할 일, 메모·체크·삭제)
     const LIST_FILE = 'keeplog_list.json';
     let snapshot = [], inbox = {}, listItems = [], listTime = '';
+    const expandedTodos = new Set();
     const PFN = { instagram: '인스타', threads: '스레드', youtube: '유튜브', tiktok: '틱톡', x: 'X', naver: '네이버', web: '웹' };
     const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
     function pfOf(u) {
@@ -279,7 +270,7 @@
       }
       const nextInbox = {};
       for (const [name, fo] of Object.entries(files)) {
-        if (!name.startsWith('inbox_') && !name.startsWith('pin_')) continue;
+        if (!name.startsWith('inbox_')) continue;
         try { nextInbox[name] = JSON.parse(fo.content || '{}'); } catch (e) {}
       }
       inbox = nextInbox;
@@ -295,13 +286,12 @@
           if (url && items.some(i => i.url && urlKey(i.url) === urlKey(url))) continue;   // 같은 게시물이면 하나만
           items.push({ id: 'f:' + name, file: name, url, pf: pfOf(url), title: url ? url.replace(/^https?:\/\/(www\.)?/, '') : (o.memo || ''),
                        author: '', thumb: url ? ytThumb(url) : '', memo: url ? (o.memo || '') : '', status: o.status || 'todo',
-                       at: o.created_at || localStamp(), pin: o.pin ? 1 : 0, pending: true });
+                       at: o.created_at || localStamp(), pending: true });
         } else {
           const it = items.find(i => String(i.id) === String(o.id));
           if (!it) continue;
           if (o.action === 'memo') it.memo = o.memo;
           else if (o.action === 'status') it.status = o.status;
-          else if (o.action === 'pin') it.pin = o.pin ? 1 : 0;
           else if (o.action === 'delete') it.deleted = true;
         }
       }
@@ -313,67 +303,33 @@
       renderList();
     }
 
-    // 중요 보관함: 별(pin)을 누른 항목은 '목록'에서 빠지고 '중요 보관함'에서만 보인다 (PC 와 같은 규칙)
-    let view = 'main';
-    function setView(v) {
-      view = v;
-      document.getElementById('tabMain').classList.toggle('on', v === 'main');
-      document.getElementById('tabArchive').classList.toggle('on', v === 'archive');
-      renderList();
-      window.scrollTo(0, 0);
-    }
-    // 긴 할 일 메모: 2줄까지만 보이고 '더보기/접기' (펼친 것은 기억)
-    const K_OPEN = 'keeplog_open_memos';
-    const openMemos = new Set((() => { try { return JSON.parse(store.get(K_OPEN) || '[]'); } catch (e) { return []; } })());
-    function markLongMemos() {
-      document.querySelectorAll('#todoList .todo').forEach(row => {
-        const tt = row.querySelector('.tt'), btn = row.querySelector('.more');
-        if (!tt || !btn) return;
-        const wasOpen = !tt.classList.contains('clamp');
-        if (wasOpen) tt.classList.add('clamp');
-        const long = tt.scrollHeight > tt.clientHeight + 2;
-        if (wasOpen) tt.classList.remove('clamp');
-        btn.hidden = !long;
-      });
-    }
-    function toggleMore(btn, id) {
-      const tt = btn.parentElement.querySelector('.tt');
-      const open = tt.classList.toggle('clamp') === false;
-      btn.textContent = open ? '접기' : '더보기';
-      if (open) openMemos.add(String(id)); else openMemos.delete(String(id));
-      store.set(K_OPEN, JSON.stringify([...openMemos]));
-    }
-    const justDone = new Set();   // 이번에 체크한 할 일은 바로 사라지지 않게 (줄 그은 채로 남김)
-    let showDone = false;
     function renderList() {
-      const t = todayStr(), arch = view === 'archive';
-      const pinned = listItems.filter(i => i.pin);
-      const base = listItems.filter(i => arch ? i.pin : !i.pin);
-      // 완료한 할 일: 방금 체크한 것·오늘 것은 그 자리에 줄 그어 두고, 나머지는 아래 '완료한 일' 접기 칸으로
-      const keep = i => arch || i.status !== 'done' || i.at.slice(0, 10) >= t || justDone.has(String(i.id));
-      const todos = base.filter(i => !i.url && keep(i))
+      const t = todayStr();
+      const todos = listItems.filter(i => !i.url && (i.status !== 'done' || i.at.slice(0, 10) >= t))
         .sort((a, b) => a.at.localeCompare(b.at) || String(a.id).localeCompare(String(b.id)));   // 체크해도 순서 고정
-      const doneOld = base.filter(i => !i.url && !keep(i)).sort((a, b) => b.at.localeCompare(a.at));
-      const links = base.filter(i => i.url).sort((a, b) => b.at.localeCompare(a.at));
+      const links = listItems.filter(i => i.url).sort((a, b) => b.at.localeCompare(a.at));
       const q = s => `'${String(s).replace(/'/g, '')}'`;
-      const star = i => `<button class="star ${i.pin ? 'on' : ''}" onclick="event.stopPropagation(); togglePin(${q(i.id)})" aria-label="${i.pin ? '중요 보관함에서 빼기' : '중요 보관함에 넣기'}">${i.pin ? '★' : '☆'}</button>`;
-      document.getElementById('tabs').style.display = listItems.length ? 'flex' : 'none';
-      document.getElementById('pinCount').textContent = pinned.length ? pinned.length : '';
-      document.getElementById('todoHead').textContent = arch ? '⭐ 중요한 할 일' : '📅 할 일';
-      document.getElementById('linkHead').textContent = arch ? '⭐ 중요한 링크' : '🔗 모아둔 링크';
-      document.getElementById('todoCard').style.display = (arch ? (todos.length || !links.length) : (todos.length || links.length)) ? 'block' : 'none';
-      const row = i => {
+      document.getElementById('todoCard').style.display = (todos.length || links.length) ? 'block' : 'none';
+      document.getElementById('todoList').innerHTML = todos.length ? todos.map(i => {
         const d = i.at.slice(0, 10), dn = i.status === 'done';
         const lab = d === t ? '오늘' : `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
-        return `<div class="todo ${dn ? 'done' : ''}" onclick="toggleTodo(${q(i.id)})"><span class="ck">${dn ? '✓' : ''}</span>
-          <span class="tw"><span class="tt ${openMemos.has(String(i.id)) ? '' : 'clamp'}">${esc(i.memo || i.title)}</span><button class="more" hidden onclick="event.stopPropagation(); toggleMore(this, ${q(i.id)})">${openMemos.has(String(i.id)) ? '접기' : '더보기'}</button></span><span class="dt ${d === t ? 'today' : ''}">${lab}</span>${star(i)}</div>`;
-      };
-      document.getElementById('todoList').innerHTML = (todos.length ? todos.map(row).join('') : (arch && !links.length
-        ? '<div class="empty">아직 비어 있어요.<br>나중에 다시 볼 링크·할 일에서 <b>☆</b>를 누르면 여기에 모여요.</div>'
-        : '<div class="empty">할 일이 없어요</div>'))
-        + (doneOld.length ? `<button class="done-toggle" onclick="showDone = !showDone; renderList()">✅ 완료한 일 ${doneOld.length}개 ${showDone ? '접기 ▲' : '보기 ▼'}</button>`
-          + (showDone ? `<div class="done-list">${doneOld.map(row).join('')}</div>` : '') : '');
-      markLongMemos();
+        const txt = String(i.memo || i.title || '');
+        const exp = expandedTodos.has(String(i.id));
+        return `<div class="todo ${dn ? 'done' : ''} ${exp ? 'expanded is-long' : ''}" data-tid="${esc(i.id)}">
+          <span class="ck" onclick="event.stopPropagation(); toggleTodo(${q(i.id)})">${dn ? '✓' : ''}</span>
+          <div class="tb" onclick="onPhoneTodoClick(this, ${q(i.id)})">
+            <span class="tt">${esc(txt)}</span>
+            <div class="tmore">
+              <button type="button" class="mb" onclick="event.stopPropagation(); togglePhoneExpand(${q(i.id)})">${exp ? '▴ 접기' : `▾ 펼쳐보기 (${txt.length.toLocaleString()}자)`}</button>
+            </div>
+          </div>
+          <span class="dt ${d === t ? 'today' : ''}">${lab}</span></div>`;
+      }).join('') : '<div style="color:var(--sub);font-size:14px;padding:6px 2px">할 일이 없어요</div>';
+      document.querySelectorAll('#todoList .todo').forEach(row => {
+        if (row.classList.contains('expanded')) return;
+        const el = row.querySelector('.tt');
+        if (el && el.scrollHeight > el.clientHeight + 2) row.classList.add('is-long');
+      });
       document.getElementById('linkWrap').style.display = links.length ? 'block' : 'none';
       document.getElementById('linkCount').textContent = links.length + '개';
       document.getElementById('linkGrid').innerHTML = links.map(i => `
@@ -386,7 +342,7 @@
             <a class="tl" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title || i.url)}</a>
             <input type="text" value="${esc(i.memo)}" placeholder="✏️ 메모" onchange="saveMemo(${q(i.id)}, this.value)">
             <div class="row"><span>${i.at.slice(5, 10).replace('-', '/')}${i.author ? ' · @' + esc(i.author.replace(/^@/, '')) : ''}</span>
-              <span class="acts"><button class="share" onclick="shareItem(${q(i.id)})" aria-label="공유">📤</button>${star(i)}<button class="del" onclick="delItem(${q(i.id)})">삭제</button></span></div>
+              <button class="del" onclick="delItem(${q(i.id)})">삭제</button></div>
           </div>
         </div>`).join('');
     }
@@ -408,7 +364,7 @@
         return r.ok;
       } catch (e) { return false; }
     }
-    const newName = (pre = 'inbox_') => `${pre}${Date.now()}_${Math.random().toString(36).slice(2, 8)}.json`;
+    const newName = () => `inbox_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.json`;
     // 바꾸기: 아직 PC 가 안 가져간 새 항목이면 그 파일을 고치고, 이미 정리된 항목이면 변경 파일을 하나 추가
     async function change(id, patch) {
       let ok;
@@ -417,12 +373,8 @@
         if (patch === null) { delete inbox[name]; rebuild(); ok = await putFile(name, null); }
         else { inbox[name] = { ...inbox[name], ...patch }; rebuild(); ok = await putFile(name, inbox[name]); }
       } else {
-        // 별 표시는 pin_ 파일로 (옛 버전 PC 가 모르는 명령이라 버리는 것 방지)
-        const name = newName(patch && patch.pin !== undefined ? 'pin_' : 'inbox_');
-        const obj = patch === null ? { action: 'delete', id }
-          : patch.memo !== undefined ? { action: 'memo', id, memo: patch.memo }
-          : patch.pin !== undefined ? { action: 'pin', id, pin: patch.pin }
-          : { action: 'status', id, status: patch.status };
+        const name = newName();
+        const obj = patch === null ? { action: 'delete', id } : patch.memo !== undefined ? { action: 'memo', id, memo: patch.memo } : { action: 'status', id, status: patch.status };
         // ① GitHub 목록 파일을 바로 고침 (삭제면 빼고, 메모·체크면 값 바꿈)
         snapshot = patch === null ? snapshot.filter(i => String(i.id) !== String(id))
                                   : snapshot.map(i => String(i.id) === String(id) ? { ...i, ...patch } : i);
@@ -433,40 +385,26 @@
       }
       if (!ok) alert('저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
     }
+    function onPhoneTodoClick(tb, id) {
+      const row = tb.closest('.todo');
+      if (row && (row.classList.contains('is-long') || row.classList.contains('expanded'))) {
+        togglePhoneExpand(id);
+      } else {
+        toggleTodo(id);
+      }
+    }
+    function togglePhoneExpand(id) {
+      const key = String(id);
+      if (expandedTodos.has(key)) expandedTodos.delete(key);
+      else expandedTodos.add(key);
+      renderList();
+    }
     function toggleTodo(id) {
       const it = listItems.find(x => String(x.id) === String(id)); if (!it) return;
-      const done = it.status !== 'done';
-      if (done) justDone.add(String(id));
-      toast(done ? '✓ 완료했어요 · 다시 누르면 취소' : '완료를 취소했어요');
-      change(id, { status: done ? 'done' : 'todo' });
-    }
-    let toastTimer;
-    function toast(msg) {
-      let el = document.getElementById('toast');
-      if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.appendChild(el); }
-      el.textContent = msg; el.classList.add('on');
-      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 1800);
+      change(id, { status: it.status === 'done' ? 'todo' : 'done' });
     }
     function saveMemo(id, memo) { change(id, { memo }); }
-    // 공유: 앱 안이면 안드로이드 공유 창(카톡 등), 아니면 브라우저 공유 → 안 되면 복사
-    async function shareItem(id) {
-      const it = listItems.find(x => String(x.id) === String(id)); if (!it || !it.url) return;
-      const title = (it.title && it.title !== it.url) ? it.title.slice(0, 100) : '';
-      const txt = title ? `${title}
-${it.url}` : it.url;
-      try { if (window.KeeplogNative && KeeplogNative.share) { KeeplogNative.share(txt); return; } } catch (e) {}
-      if (navigator.share) { try { await navigator.share({ title, text: title, url: it.url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-      try { await navigator.clipboard.writeText(txt); alert('링크를 복사했어요. 붙여넣어 보내세요.'); } catch (e) { prompt('이 링크를 복사하세요', it.url); }
-    }
-    function togglePin(id) {
-      const it = listItems.find(x => String(x.id) === String(id)); if (!it) return;
-      change(id, { pin: it.pin ? 0 : 1 });
-    }
-    function delItem(id) {
-      const it = listItems.find(x => String(x.id) === String(id));
-      const ask = it && it.pin ? '⭐ 중요 보관함 항목이에요. 정말 삭제할까요?\nPC에서도 지워지고 되돌릴 수 없어요.' : '이 항목을 삭제할까요? PC에서도 지워져요.';
-      if (confirm(ask)) change(id, null);
-    }
+    function delItem(id) { if (confirm('이 항목을 삭제할까요? PC에서도 지워져요.')) change(id, null); }
 
     // GitHub 에서 목록 읽기
     async function checkPending() {
