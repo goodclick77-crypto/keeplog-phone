@@ -4,10 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>킵로그 보내기</title>
-  <script>
-    // 아이폰은 '홈 화면에 추가' 때 지금 주소(연결 정보 포함)를 그대로 쓰도록 manifest 를 붙이지 않는다
-    if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = './manifest.json'; document.head.appendChild(l); }
-  </script>
+  <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <meta name="theme-color" content="#2563eb" />
@@ -64,7 +61,6 @@
     .tip b { color: var(--text); }
     .setup-need { text-align: center; padding: 10px 0; }
     .setup-need p { color: var(--sub); line-height: 1.6; font-size: 14.5px; margin-top: 8px; }
-    .sub-btn { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .link-btn { background: none; color: var(--sub); font-size: 13px; font-weight: 600; padding: 8px; min-height: 40px; }
     .link-btn:active { background: var(--surface-2) !important; }
     .sec { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 2px 10px; }
@@ -127,13 +123,11 @@
         <p style="margin-top:14px;font-size:13px">또는 PC 화면의 <b>연결 주소</b>를 복사해 여기에 붙여넣기</p>
         <input id="setupPaste" type="text" placeholder="https://...#setup=..." style="margin-top:6px" />
         <button onclick="pasteSetup()">연결하기</button>
-        <button class="sub-btn" style="margin-top:8px" onclick="pasteSetupClip()">📋 복사한 연결 주소 붙여넣기</button>
       </div>
       <div id="form" style="display:none">
         <textarea id="rawInput" rows="3" placeholder="인스타·스레드·유튜브 링크를 붙여넣거나, 할 일을 적으세요"></textarea>
         <input id="memoInput" type="text" placeholder="한 줄 메모 (선택)" />
         <button id="saveBtn" onclick="send()">저장하기</button>
-        <button id="clipBtn" class="sub-btn" style="display:none; margin-top:8px" onclick="pasteAndSend()">📋 복사한 링크 붙여넣고 저장</button>
         <div id="msg" class="msg"></div>
       </div>
     </div>
@@ -167,17 +161,12 @@
     </div>
 
     <div class="card" id="tipCard" style="display:none">
-      <div id="tipAdd">
-        <h2>📌 마지막 단계: 홈 화면에 추가</h2>
-        <p class="tip">
-          ① 사파리 <b>아래쪽 가운데 공유 버튼 ⬆️</b> 누르기<br>
-          ② 목록을 내려 <b>홈 화면에 추가</b> → 오른쪽 위 <b>추가</b><br>
-          ③ 이제 홈 화면의 <b>킵로그</b> 아이콘으로 여세요.
-        </p>
-      </div>
-      <h2 style="margin-top:12px">💡 링크 저장하는 법</h2>
+      <h2>💡 아이폰: 홈 화면에 추가하기</h2>
       <p class="tip">
-        인스타·유튜브에서 <b>공유 → 링크 복사</b> → 홈 화면의 <b>킵로그</b> 열기 → <b>📋 복사한 링크 붙여넣고 저장</b>
+        <b>안드로이드(크롬/삼성인터넷)</b>: 메뉴(⋮ 또는 ≡) → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b><br>
+        → 이제 인스타·유튜브에서 <b>공유 → 킵로그</b>을 누르면 바로 보내져요.<br><br>
+        <b>아이폰(사파리)</b>: 공유 버튼 → <b>홈 화면에 추가</b><br>
+        → 아이폰은 공유 메뉴에는 안 뜨니, 인스타에서 <b>링크 복사</b> → 홈 화면의 킵로그 열기 → 붙여넣기.
       </p>
       <button class="link-btn" onclick="resetSetup()">연결 지우기</button>
     </div>
@@ -186,8 +175,6 @@
   <script>
     const K_GIST = 'jm_gist', K_TOK = 'jm_tok', K_HIST = 'jm_hist';
     const IN_APP = /KeeplogApp/.test(navigator.userAgent);  // 킵로그 안드로이드 앱 안에서 열렸는지
-    const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    const IS_STANDALONE = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
     const store = {
       get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
       set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -206,9 +193,7 @@
         const o = JSON.parse(atob(b));
         if (o.g && o.t) { store.set(K_GIST, o.g); store.set(K_TOK, o.t); store.set('jm_setup', m[1]); }
       } catch (e) {}
-      // 아이폰 사파리: 주소에 연결 정보를 남겨 둬야 '홈 화면에 추가'한 아이콘도 연결된 채로 열린다
-      // (아이폰은 홈 화면 앱과 사파리가 저장 공간을 따로 쓴다)
-      if (!(IS_IOS && !IS_STANDALONE)) history.replaceState(null, '', location.pathname + location.search);
+      history.replaceState(null, '', location.pathname + location.search);
     })();
 
     const gist = () => store.get(K_GIST);
@@ -231,11 +216,6 @@
       // 안드로이드는 앱으로 연결하므로 '홈 화면에 추가' 안내는 아이폰 등에서만
       document.getElementById('tipCard').style.display = ok && !IN_APP && !/Android/.test(navigator.userAgent) ? 'block' : 'none';
       document.getElementById('appCard').style.display = ok && !IN_APP && /Android/.test(navigator.userAgent) ? 'block' : 'none';
-      document.getElementById('tipAdd').style.display = IS_IOS && !IS_STANDALONE ? 'block' : 'none';
-      document.getElementById('clipBtn').style.display = ok && !IN_APP ? 'block' : 'none';
-      if (!ok && IS_IOS && IS_STANDALONE) {
-        document.querySelector('#needSetup p').innerHTML = '<b>아직 PC와 연결되지 않았어요.</b><br>PC 킵로그의 <b>📱 폰 연결</b> QR을 아이폰 카메라로 찍어 사파리로 연 뒤,<br>그 화면에서 <b>홈 화면에 추가</b>를 다시 해 주세요.<br>(이 아이콘은 지워도 돼요)';
-      }
       renderHist();
     }
 
@@ -252,29 +232,6 @@
       if (!m) { alert('연결 주소가 아니에요. PC 화면의 주소를 통째로 복사해 붙여넣어 주세요.'); return; }
       location.replace(location.pathname + location.search + '#setup=' + m[1]);
       location.reload();
-    }
-
-    // 클립보드에서 바로 붙여넣기 (아이폰은 '붙여넣기' 말풍선이 한 번 뜬다)
-    async function pasteAndSend() {
-      const ta = document.getElementById('rawInput');
-      try {
-        const t = (await navigator.clipboard.readText()).trim();
-        if (!t) { toast('복사된 내용이 없어요. 먼저 링크 복사를 해 주세요.'); return; }
-        ta.value = t;
-        send();
-      } catch (e) {
-        ta.focus();
-        toast('위 칸을 길게 눌러 붙여넣기 한 뒤 저장하기를 눌러 주세요.');
-      }
-    }
-    async function pasteSetupClip() {
-      try {
-        document.getElementById('setupPaste').value = (await navigator.clipboard.readText()).trim();
-        pasteSetup();
-      } catch (e) {
-        document.getElementById('setupPaste').focus();
-        toast('칸을 길게 눌러 붙여넣기 한 뒤 연결하기를 눌러 주세요.');
-      }
     }
 
     function getHist() { try { return JSON.parse(store.get(K_HIST) || '[]'); } catch (e) { return []; } }
